@@ -39,11 +39,6 @@ var MAXX_TABLA_COSTO_PLAZO = [
   [1.5, 0.0480], [5, 0.0230], [10, 0.0170], [15, 0.0160], [20, 0.0150], [25, 0.0140]
 ];
 
-// Los planes se contratan a 10, 15, 20 o 25 años (máximo 25): el plan más largo que quepa en tus años al retiro.
-function maxxPlazoPlan(anios) {
-  anios = Math.max(0, Math.floor(anios || 0));
-  return anios >= 25 ? 25 : anios >= 20 ? 20 : anios >= 15 ? 15 : anios >= 10 ? 10 : anios;
-}
 function maxxCostoAnualPorPlazo(plazoAnios) {
   var fila = MAXX_TABLA_COSTO_PLAZO[0];
   for (var i = 0; i < MAXX_TABLA_COSTO_PLAZO.length; i++) {
@@ -421,7 +416,7 @@ function maxxComposicionHTML(d, r, pensionMensual, sq) {
 }
 
 function maxxPasosHTML(d, g, r, ret) {
-  var A = d.capacidadAhorro || 0, inf = d.inflacion, N = maxxPlazoPlan(g.plazo);
+  var A = d.capacidadAhorro || 0, inf = d.inflacion, N = g.plazo;
   var aport18 = 12 * A + 6 * A * (1 + inf);
   var gNeta = r.tasaSolucionNeta || 0;
   var fParo = Math.min(g.fondo, aport18 * Math.pow(1 + gNeta, Math.max(0, N - 1.5)));
@@ -653,7 +648,7 @@ function maxxCorrerMotor(datos, config) {
   var esperanzaVida = maxxEsperanzaVida(datos.genero, edadRetiro);
   var edadFinVida = edadActual + 64;
 
-  var plazoComprometido = maxxPlazoPlan(edadRetiro - edadActual);
+  var plazoComprometido = Math.max(0, edadRetiro - edadActual);
   var costoAnualAplicado = maxxCostoAnualPorPlazo(plazoComprometido);
   var tasaSolucionNeta = tasaSolucion - costoAnualAplicado;
 
@@ -1243,7 +1238,7 @@ function maxxCargarConfig(url, timeoutMs) {
     }
 
     var real = ((1 + window.maxxData.tasaSolucion) / (1 + window.maxxData.inflacion) - 1);
-    var plazoIndicadores = maxxPlazoPlan((window.maxxData.edadRetiro || 65) - (window.maxxData.edadActual || 0));
+    var plazoIndicadores = Math.max(0, (window.maxxData.edadRetiro || 65) - (window.maxxData.edadActual || 0));
     var costoIndicadores = maxxCostoAnualPorPlazo(plazoIndicadores);
     var tasaNetaCostoIndicadores = window.maxxData.tasaSolucion - costoIndicadores;
     var realNetaCostoIndicadores = ((1 + tasaNetaCostoIndicadores) / (1 + window.maxxData.inflacion) - 1);
@@ -1396,7 +1391,7 @@ function maxxCargarConfig(url, timeoutMs) {
   };
 
   window.maxxActualizarTasaReal = function() {
-    var plazoIndicadores = maxxPlazoPlan((window.maxxData.edadRetiro || 65) - (window.maxxData.edadActual || 0));
+    var plazoIndicadores = Math.max(0, (window.maxxData.edadRetiro || 65) - (window.maxxData.edadActual || 0));
     var costoIndicadores = maxxCostoAnualPorPlazo(plazoIndicadores);
     var tasaNetaCostoIndicadores = window.maxxData.tasaSolucion - costoIndicadores;
     var realNetaCostoIndicadores = ((1 + tasaNetaCostoIndicadores) / (1 + window.maxxData.inflacion) - 1);
@@ -2036,7 +2031,7 @@ function maxxCargarConfig(url, timeoutMs) {
                         isrSin: R(maxxISRAnual(g.ingresoAnual)), isrCon: R(maxxISRAnual(g.ingresoAnual - ded)), devolucion: R(g.hoy.devolucion) };
       }
     });
-    var g0 = maxxDesgloseFondo(d, fondo, out.elegida, r), N = maxxPlazoPlan(g0.plazo), A = d.capacidadAhorro || 0, inf = d.inflacion;
+    var g0 = maxxDesgloseFondo(d, fondo, out.elegida, r), N = g0.plazo, A = d.capacidadAhorro || 0, inf = d.inflacion;
     var aport18 = 12 * A + 6 * A * (1 + inf), gNeta = r.tasaSolucionNeta || 0;
     var cargos9 = maxxCargosRetiroTotal(9 * A, Math.max(0, 12 * N - 9), MAXX_UDI_HOY);
     out.plazo = N; out.edadFin = (d.edadActual || 0) + N; out.aport18 = R(aport18);
