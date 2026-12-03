@@ -2016,6 +2016,46 @@ function maxxCargarConfig(url, timeoutMs) {
     fetch(url).catch(function() { /* silencioso: el pipeline de fondo respalda esto */ });
   }
 
+  // ---------- Datos del plan para el PDF (números ya calculados; el PDF solo los pinta) ----------
+  function maxxPlanDatos(d, r, fondo) {
+    var R = function(x) { return Math.round(x || 0); };
+    var out = { elegida: window.maxxOpcion || '151', ops: {}, ded: {} };
+    ['151', '185', '93'].forEach(function(op) {
+      var g = maxxDesgloseFondo(d, fondo, op, r), ret = maxxRetiroOpcion(d, g, r);
+      out.ops[op] = { bolsillo: R(g.bolsillo), sat: R(g.sat), rend: R(g.rendimientos), fondo: R(g.fondo),
+                      retencion: R(ret.retencion), neto: R(ret.neto), ganancia: R(ret.neto - g.bolsillo) };
+      if (op !== '93') {
+        var ded = g.hoy.d151 + g.hoy.d185, limite = op === '151' ? g.hoy.tope151 : 152000;
+        out.ded[op] = { ingresoAnual: R(g.ingresoAnual), ingresoNetoMes: d.tieneAfore !== 'S' ? R(d.ingresoActual) : 0,
+                        limite: R(limite), aportAnual: R(g.aportAnual), deduce: R(ded),
+                        isrSin: R(maxxISRAnual(g.ingresoAnual)), isrCon: R(maxxISRAnual(g.ingresoAnual - ded)), devolucion: R(g.hoy.devolucion) };
+      }
+    });
+    var g0 = maxxDesgloseFondo(d, fondo, out.elegida, r), N = g0.plazo, A = d.capacidadAhorro || 0, inf = d.inflacion;
+    var aport18 = 12 * A + 6 * A * (1 + inf), gNeta = r.tasaSolucionNeta || 0;
+    var cargos9 = maxxCargosRetiroTotal(9 * A, Math.max(0, 12 * N - 9), MAXX_UDI_HOY);
+    out.plazo = N; out.edadFin = (d.edadActual || 0) + N; out.aport18 = R(aport18);
+    out.pierde18 = 9 * A > 0 ? Math.min(1, cargos9 / (9 * A)) : 1;
+    out.fondoParo = R(Math.min(g0.fondo, aport18 * Math.pow(1 + gNeta, Math.max(0, N - 1.5))));
+    var b = maxxBono(d, N);
+    out.bono = { pct: b.pct, A12: R(b.A12), B0: R(b.B0), neto: R(b.neto), sig: b.sig ? { mensual: R(b.sig.mensual), pct: b.sig.pct, monto: R(b.sig.monto) } : null };
+    out.cancel = [];
+    var anios = [];
+    [2, Math.round(N / 4), Math.round(N / 2), Math.round(3 * N / 4)].forEach(function(t) { if (t >= 2 && t < N && anios.indexOf(t) === -1) anios.push(t); });
+    anios.forEach(function(T) {
+      var s = g0.serie[T], total = s.bolsillo + s.sat + s.rend;
+      var ini = Math.min(total, aport18 * Math.pow(1 + gNeta, T - 1.5));
+      var cargos = maxxCargosRetiroTotal(ini, 12 * (N - T), MAXX_UDI_HOY * Math.pow(1 + inf, T));
+      var tras = (total - cargos) * 0.99;
+      var imp = maxxImpuestoCancelacion(d, g0, T, tras, total);
+      var dev = tras - imp;
+      out.cancel.push({ T: T, edad: s.edad, total: R(total), devuelven: R(dev), pierdePct: Math.round(100 * (total - dev) / total) });
+    });
+    out.cubre = { total: R(r.necesidadTotal), pct: r.califCon };
+    return out;
+  }
+
+  window.maxxConstruirDetalleJSON = maxxConstruirDetalleJSON;
   function maxxConstruirDetalleJSON() {
     var d = window.maxxData;
     var r = window.maxxUltimoResultado || {};
@@ -2037,6 +2077,7 @@ function maxxCargarConfig(url, timeoutMs) {
       tasaRealNetaCosto: r.tasaRealNetaCosto, esperanzaVida: r.esperanzaVida,
       plazoComprometido: r.plazoComprometido
     };
+    try { detalle.plan = maxxPlanDatos(d, r, d.fondoAportaciones || 0); } catch (e) { /* el PDF sale igual, sin la sección del plan */ }
     return JSON.stringify(detalle);
   }
 
