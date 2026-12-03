@@ -39,6 +39,11 @@ var MAXX_TABLA_COSTO_PLAZO = [
   [1.5, 0.0480], [5, 0.0230], [10, 0.0170], [15, 0.0160], [20, 0.0150], [25, 0.0140]
 ];
 
+// Los planes se contratan a 10, 15, 20 o 25 años (máximo 25): el plan más largo que quepa en tus años al retiro.
+function maxxPlazoPlan(anios) {
+  anios = Math.max(0, Math.floor(anios || 0));
+  return anios >= 25 ? 25 : anios >= 20 ? 20 : anios >= 15 ? 15 : anios >= 10 ? 10 : anios;
+}
 function maxxCostoAnualPorPlazo(plazoAnios) {
   var fila = MAXX_TABLA_COSTO_PLAZO[0];
   for (var i = 0; i < MAXX_TABLA_COSTO_PLAZO.length; i++) {
@@ -236,13 +241,13 @@ function maxxRetiroOpcion(d, g, r) {
       o.texto = 'La exención del Art. 151 empieza a los 65. Antes, la aseguradora retiene 20% y en tu declaración anual se ajusta a tu tasa real (te pueden devolver o cobrar la diferencia).';
     }
   } else if (g.op === '185') {
-    o.retencion = 0.20 * F;
+    o.retencion = 0.35 * F;
     o.titulo = 'Retiras a los ' + R;
     o.lineas = [
       ['Tu fondo', maxxFmt(F)],
-      ['Retención de la aseguradora (20% de lo retirado)', maxxFmt(o.retencion)]
+      ['Retención provisional (tasa máxima, 35% en 2026)', maxxFmt(o.retencion)]
     ];
-    o.texto = 'Con Art. 185, <strong>la aseguradora retiene 20%</strong> de lo que retiras, sin importar tu edad, en lugar de exponerte a la tasa de hasta 35%. Si retiras antes de terminar tu plazo, además se te descuentan los cargos de las Condiciones Generales.';
+    o.texto = 'Con Art. 185, al retirar <strong>la aseguradora retiene la tasa máxima de impuestos (35% en 2026)</strong>, sin importar tu edad. En tu declaración anual <strong>te devuelven la diferencia</strong> contra tu tasa real. Si retiras antes de terminar tu plazo, además se te descuentan los cargos de las Condiciones Generales.';
   } else {
     if (R >= 60) {
       o.titulo = 'Retiras a los ' + R + ' (60+ años y más de 5 años en el plan)';
@@ -253,14 +258,14 @@ function maxxRetiroOpcion(d, g, r) {
       o.texto = 'Con 60 años o más y al menos 5 años en el plan, <strong>no pagas impuestos y no hay límite</strong>.';
     } else {
       var interes = Math.max(0, F - g.aportadoAj);
-      o.retencion = 0.009 * F;
+      o.retencion = 0.20 * interes;
       o.titulo = 'Retiras a los ' + R + ' (antes de los 60)';
       o.lineas = [
         ['Tu fondo', maxxFmt(F)],
         ['Intereses reales aprox. <span style="color:#5F5E5A;">(rendimiento menos inflación)</span>', maxxFmt(interes)],
-        ['Retención provisional (0.90% anual sobre tu saldo)', maxxFmt(o.retencion)]
+        ['Impuesto: 20% de tus intereses reales', maxxFmt(o.retencion)]
       ];
-      o.texto = 'Antes de los 60 (o de 5 años en el plan), la aseguradora retiene 0.90% anual sobre tu saldo como pago provisional. El impuesto final se calcula sobre tus intereses reales (rendimiento menos inflación), no sobre tus aportaciones, y se ajusta en tu declaración anual.';
+      o.texto = 'Antes de los 60 (o de 5 años en el plan), pagas <strong>20% sobre tus intereses reales</strong> (el rendimiento después de restar la inflación), no sobre lo que aportaste.';
     }
   }
   o.neto = F - o.retencion;
@@ -390,9 +395,9 @@ function maxxBono(d, plazo) {
 function maxxImpuestoCancelacion(d, g, T, monto, totalT) {
   var op = g.op, edad = (d.edadActual || 0) + T;
   if (op === '151') return edad >= 65 ? 0 : 0.20 * monto;
-  if (op === '185') return 0.20 * monto;
+  if (op === '185') return 0.35 * monto;
   if (edad >= 60 && T >= 5) return 0;
-  return 0.009 * monto; // retención provisional: 0.90% anual sobre el capital (Art. 135 LISR, LIF 2026)
+  return 0.20 * Math.max(0, monto - (g.aportAnual || 0) * T); // 20% sobre intereses reales (aprox.: monto menos lo aportado)
 }
 
 function maxxComposicionHTML(d, r, pensionMensual, sq) {
@@ -416,7 +421,7 @@ function maxxComposicionHTML(d, r, pensionMensual, sq) {
 }
 
 function maxxPasosHTML(d, g, r, ret) {
-  var A = d.capacidadAhorro || 0, inf = d.inflacion, N = g.plazo;
+  var A = d.capacidadAhorro || 0, inf = d.inflacion, N = maxxPlazoPlan(g.plazo);
   var aport18 = 12 * A + 6 * A * (1 + inf);
   var gNeta = r.tasaSolucionNeta || 0;
   var fParo = Math.min(g.fondo, aport18 * Math.pow(1 + gNeta, Math.max(0, N - 1.5)));
@@ -489,8 +494,8 @@ function maxxPasosHTML(d, g, r, ret) {
   }).join('');
   var th = 'padding:3px 2px;text-align:right;font-size:12px;color:#5F5E5A;font-weight:600;';
   var impTxt = g.op === '151' ? 'Con Art. 151, antes de los 65 la aseguradora retiene 20% de lo que retiras.'
-    : g.op === '185' ? 'Con Art. 185, la aseguradora retiene 20% de lo que retiras.'
-    : 'Con Art. 93, antes de los 60 años o de 5 años en el plan, la aseguradora retiene 0.90% anual sobre el saldo (provisional).';
+    : g.op === '185' ? 'Con Art. 185, la aseguradora retiene la tasa máxima (35% en 2026) y en tu declaración anual te devuelven la diferencia.'
+    : 'Con Art. 93, antes de los 60 años o de 5 años en el plan, pagas 20% sobre tus intereses reales.';
   var p4 = 'Tu plan está hecho para llegar a su meta. Si decides cancelarlo antes, la aseguradora te devuelve tu saldo <strong>menos los cargos por el tiempo que faltaba para completar tu plazo</strong>, 1% por retiro y los impuestos que marca la ley; además, pierdes tu Bono.' +
     '<br><strong>Entre más lejos estés del final, más pierdes; entre más cerca, menos.</strong>' +
     (anios.length ? '<table style="width:100%;border-collapse:collapse;margin-top:8px;display:table;"><tr><th style="' + th + 'text-align:left;">Si cancelas…</th><th style="' + th + '">Tu fondo</th><th style="' + th + '">Te devuelven</th><th style="' + th + '">Pierdes</th></tr>' + filasC + '</table>' : '') +
@@ -555,7 +560,7 @@ function maxxBloqueOpcionHTML(d, fondo, r) {
   else nota151 += g.fondo <= 90 * U ? ' <strong>Tu fondo queda por debajo de ese límite: no pagarías impuestos.</strong>' : ' Tu fondo rebasa ese límite: la parte excedente sí paga impuestos.';
   var nota = {
     '151': nota151,
-    '185': 'Pensado para tus excedentes (es una póliza aparte de la del Art. 151): deduces tus aportaciones hasta $152,000 al año y, al retirar, la aseguradora te retiene 20%.',
+    '185': 'Pensado para tus excedentes (es una póliza aparte de la del Art. 151): deduces tus aportaciones hasta $152,000 al año y, al retirar, la aseguradora te retiene la tasa máxima (35% en 2026) y en tu declaración anual te devuelven la diferencia.',
     '93': 'Seguro de vida con inversión: no deduces tus aportaciones, pero si te retiras con 60 años o más y más de 5 años en el plan, no pagas impuestos al retirar, sin límite.'
   }[op];
   var partes = [
@@ -648,7 +653,7 @@ function maxxCorrerMotor(datos, config) {
   var esperanzaVida = maxxEsperanzaVida(datos.genero, edadRetiro);
   var edadFinVida = edadActual + 64;
 
-  var plazoComprometido = Math.max(0, edadRetiro - edadActual);
+  var plazoComprometido = maxxPlazoPlan(edadRetiro - edadActual);
   var costoAnualAplicado = maxxCostoAnualPorPlazo(plazoComprometido);
   var tasaSolucionNeta = tasaSolucion - costoAnualAplicado;
 
@@ -1238,7 +1243,7 @@ function maxxCargarConfig(url, timeoutMs) {
     }
 
     var real = ((1 + window.maxxData.tasaSolucion) / (1 + window.maxxData.inflacion) - 1);
-    var plazoIndicadores = Math.max(0, (window.maxxData.edadRetiro || 65) - (window.maxxData.edadActual || 0));
+    var plazoIndicadores = maxxPlazoPlan((window.maxxData.edadRetiro || 65) - (window.maxxData.edadActual || 0));
     var costoIndicadores = maxxCostoAnualPorPlazo(plazoIndicadores);
     var tasaNetaCostoIndicadores = window.maxxData.tasaSolucion - costoIndicadores;
     var realNetaCostoIndicadores = ((1 + tasaNetaCostoIndicadores) / (1 + window.maxxData.inflacion) - 1);
@@ -1391,7 +1396,7 @@ function maxxCargarConfig(url, timeoutMs) {
   };
 
   window.maxxActualizarTasaReal = function() {
-    var plazoIndicadores = Math.max(0, (window.maxxData.edadRetiro || 65) - (window.maxxData.edadActual || 0));
+    var plazoIndicadores = maxxPlazoPlan((window.maxxData.edadRetiro || 65) - (window.maxxData.edadActual || 0));
     var costoIndicadores = maxxCostoAnualPorPlazo(plazoIndicadores);
     var tasaNetaCostoIndicadores = window.maxxData.tasaSolucion - costoIndicadores;
     var realNetaCostoIndicadores = ((1 + tasaNetaCostoIndicadores) / (1 + window.maxxData.inflacion) - 1);
@@ -2031,7 +2036,7 @@ function maxxCargarConfig(url, timeoutMs) {
                         isrSin: R(maxxISRAnual(g.ingresoAnual)), isrCon: R(maxxISRAnual(g.ingresoAnual - ded)), devolucion: R(g.hoy.devolucion) };
       }
     });
-    var g0 = maxxDesgloseFondo(d, fondo, out.elegida, r), N = g0.plazo, A = d.capacidadAhorro || 0, inf = d.inflacion;
+    var g0 = maxxDesgloseFondo(d, fondo, out.elegida, r), N = maxxPlazoPlan(g0.plazo), A = d.capacidadAhorro || 0, inf = d.inflacion;
     var aport18 = 12 * A + 6 * A * (1 + inf), gNeta = r.tasaSolucionNeta || 0;
     var cargos9 = maxxCargosRetiroTotal(9 * A, Math.max(0, 12 * N - 9), MAXX_UDI_HOY);
     out.plazo = N; out.edadFin = (d.edadActual || 0) + N; out.aport18 = R(aport18);
