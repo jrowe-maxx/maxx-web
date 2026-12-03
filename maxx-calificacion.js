@@ -1065,6 +1065,7 @@ function maxxCargarConfig(url, timeoutMs) {
     sp500: 'El S&P 500 es una excelente opción para hacer crecer tu dinero: incluso después de descontar la inflación, sigue dando rendimientos reales atractivos, año tras año. Por eso, la solución que MAXX te presentará en tu Cita usa esa misma estrategia de inversión — para que tu dinero realmente crezca, no solo en papel.',
     salario: 'En México, los sueldos casi no suben más rápido que la inflación — casi no te queda más dinero real cada año, aunque te suban el sueldo. Por eso, "ya ganaré más después" no es, por sí solo, un plan de retiro.',
     semanas: 'Si no completas las semanas mínimas que pide el IMSS (875 en 2026), podrías quedarte SIN el respaldo de la Pensión Garantizada. Existen formas legales de seguir sumando semanas, como la Continuación Voluntaria del IMSS. Lo revisamos en tu cita.',
+    proyeccion: '<strong>Esto es una simulación, no una promesa ni una garantía.</strong><br><br>Los números que ves son <strong>estimaciones</strong> hechas con los datos que capturaste y con supuestos (inflación, tasa de interés, tarifa de impuestos 2026, que tu ingreso y tus aportaciones suben con la inflación). La realidad puede salir <strong>mejor o peor</strong>. Por ejemplo:<br><br>• <strong>Los rendimientos no están garantizados.</strong> Dependen de los mercados: pueden ser menores (o mayores) que la tasa que usamos y, en algunos periodos, incluso negativos.<br>• <strong>La inflación real</strong> puede ser distinta a la que suponemos.<br>• <strong>Las leyes cambian:</strong> tarifas de impuestos, UMA, topes de deducción y reglas de retiro pueden modificarse.<br>• <strong>Los cargos, el Bono y las condiciones</strong> del plan son los que establezca tu contrato y las Condiciones Generales de la aseguradora; si hay diferencia con esta simulación, manda el contrato.<br>• <strong>Tu vida puede cambiar:</strong> ingresos, aportaciones, retiros o cancelación anticipada modifican el resultado.<br>• <strong>Los impuestos</strong> aquí son un cálculo aproximado, no asesoría fiscal; el definitivo se determina en tu declaración anual.<br><br>Úsala para entender el <strong>orden de magnitud</strong> y tomar mejores decisiones. En tu Cita, tu asesor te explicará las condiciones reales antes de que decidas cualquier cosa.',
     costo: 'Entre más largo el plazo que eliges para tu plan, más baja tu tasa de costo anual promedio — porque los cargos fijos y trimestrales pesan menos, proporcionalmente, entre más tiempo y más crece tu saldo.',
     transparencia: '<strong>MAXX SIEMPRE te muestra la verdad completa.</strong><br><br>Este cálculo ya incluye:<br>a) el <strong>costo real</strong> de tu plan,<br>b) tu <strong>pensión IMSS/AFORE</strong> (cuando aplica).<br><br>Otras cotizaciones NO restan costos, y muchas ni siquiera calculan tu pensión.<br><br><strong>Por eso, si comparas cifras, MAXX puede verse con un monto menor</strong> — pero es el único número en el que puedes confiar de verdad.'
   };
@@ -1565,6 +1566,8 @@ function maxxCargarConfig(url, timeoutMs) {
     paint('maxx-panel-apoyo', completo);
     var seccion4Wrapper = document.getElementById('maxx-seccion4-wrapper');
     if (seccion4Wrapper) seccion4Wrapper.style.display = completo ? 'block' : 'none';
+    var imgCta = document.getElementById('maxx-imagen-cta');
+    if (imgCta) imgCta.style.display = completo ? 'block' : 'none';
     if (completo) {
       maxxRenderizarResultados();
       renderPanelIndicadores(true);
@@ -1928,6 +1931,7 @@ function maxxCargarConfig(url, timeoutMs) {
         '<div style="font-size:15px;color:#3B6D11;font-weight:700;margin-top:11px;line-height:1.4;">MAXX te puede ayudar a lograr más.<br><strong>Agenda TU Cita.</strong></div>' +
       '</div>' +
       '<div style="font-size:12px;color:#042C53;font-weight:600;line-height:1.4;margin-bottom:10px;text-align:center;"><strong>Lo logras empezando con tan solo $' + Math.round(d.capacidadAhorro).toLocaleString('es-MX') + '/mes, que sube cada año con la inflación.</strong><br>Al seguir invirtiendo tu saldo, te alcanzará para tener el equivalente a $' + Math.round(d.montoDeseado).toLocaleString('es-MX') + '/mes de hoy, ' + textoCobertura + '.</div>' +
+      maxxSabiasQueHTML('proyeccion', 'IMPORTANTE: esto es una proyección, no una promesa', 0).replace('💡 ¿Sabías que...? ','⚠️ ').replace('background:#FAEEDA','background:#FDE8E8').replace('margin-top:0px;','margin-top:0px;margin-bottom:10px;') +
       '<div id="maxx-bloque-opcion">' + maxxBloqueOpcionHTML(d, fondoAportaciones, r) + '</div>' +
       '<div style="font-size:13px;color:#042C53;font-weight:800;margin-bottom:6px;">En MAXX preferimos la transparencia</div>' +
       '<div style="font-size:12px;color:#5F5E5A;font-weight:500;line-height:1.4;margin-bottom:10px;">Tus aportaciones se invertirán a una <strong>tasa nominal de ' + tasaNominalBrutaPct.toFixed(2) + '% anual</strong> (estimado con S&P500).<br>Esta proyección ya <strong>descuenta el costo de tu plan</strong> (' + costoPct + '% anual, según tu plazo) — por eso creció con una <strong>tasa nominal neta de ' + tasaNominalNetaPct.toFixed(2) + '% anual</strong> (en pesos de cada año).<br>En poder de compra real — descontando la inflación — esto equivale a la <strong>Tasa Real Neta de ' + (r.tasaRealNetaCosto*100).toFixed(2) + '%</strong> que ves en la sección de Indicadores Financieros.</div>' +
@@ -1936,6 +1940,7 @@ function maxxCargarConfig(url, timeoutMs) {
 
     maxxWireSabiasQue('costo');
     maxxWireSabiasQue('esperanza');
+    maxxWireSabiasQue('proyeccion');
     maxxWireOpcion(d, fondoAportaciones, r);
 
     var bodyCosto = document.getElementById('maxx-sq-body-costo');
