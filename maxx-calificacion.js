@@ -1083,6 +1083,13 @@ function maxxCargarConfig(url, timeoutMs) {
       'Para dar una idea: en México, un hombre de 65 años vive en promedio 15.7 años más (hasta los ~81), y una mujer 20.2 años más (hasta los ~85). Y cada generación vive más, así que mejor planea con margen de sobra, no al límite.';
   }
 
+  function maxxProyeccionHTML() {
+    return '<div id="maxx-sq-zona-proyeccion" style="margin:14px 0 16px;">' +
+      '<button type="button" id="maxx-sq-toggle-proyeccion" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;box-sizing:border-box;border:2px solid #C0392B;background:#FDE8E8;border-radius:10px;padding:12px 14px;color:#7A1F14;font-size:15px;font-weight:800;cursor:pointer;text-align:left;white-space:nowrap;"><span>⚠️ Esto es una proyección</span><span style="font-size:13px;">Léeme ▼</span></button>' +
+      '<div id="maxx-sq-body-proyeccion" style="display:none;background:#FFF5F5;border:1px solid #E8B4AE;border-radius:10px;padding:12px 14px;font-size:13px;color:#042C53;line-height:1.5;margin-top:6px;">' + MAXX_SABIAS_QUE.proyeccion + '</div>' +
+      '</div>';
+  }
+
   function maxxActualizarSabiasQueEsperanza() {
     var body = document.getElementById('maxx-sq-body-esperanza');
     if (body) body.innerHTML = maxxTextoEsperanza();
@@ -1931,7 +1938,7 @@ function maxxCargarConfig(url, timeoutMs) {
         '<div style="font-size:15px;color:#3B6D11;font-weight:700;margin-top:11px;line-height:1.4;">MAXX te puede ayudar a lograr más.<br><strong>Agenda TU Cita.</strong></div>' +
       '</div>' +
       '<div style="font-size:12px;color:#042C53;font-weight:600;line-height:1.4;margin-bottom:10px;text-align:center;"><strong>Lo logras empezando con tan solo $' + Math.round(d.capacidadAhorro).toLocaleString('es-MX') + '/mes, que sube cada año con la inflación.</strong><br>Al seguir invirtiendo tu saldo, te alcanzará para tener el equivalente a $' + Math.round(d.montoDeseado).toLocaleString('es-MX') + '/mes de hoy, ' + textoCobertura + '.</div>' +
-      maxxSabiasQueHTML('proyeccion', 'IMPORTANTE: esto es una proyección, no una promesa', 0).replace('💡 ¿Sabías que...? ','⚠️ ').replace('background:#FAEEDA','background:#FDE8E8').replace('margin-top:0px;','margin-top:0px;margin-bottom:10px;') +
+      maxxProyeccionHTML() +
       '<div id="maxx-bloque-opcion">' + maxxBloqueOpcionHTML(d, fondoAportaciones, r) + '</div>' +
       '<div style="font-size:13px;color:#042C53;font-weight:800;margin-bottom:6px;">En MAXX preferimos la transparencia</div>' +
       '<div style="font-size:12px;color:#5F5E5A;font-weight:500;line-height:1.4;margin-bottom:10px;">Tus aportaciones se invertirán a una <strong>tasa nominal de ' + tasaNominalBrutaPct.toFixed(2) + '% anual</strong> (estimado con S&P500).<br>Esta proyección ya <strong>descuenta el costo de tu plan</strong> (' + costoPct + '% anual, según tu plazo) — por eso creció con una <strong>tasa nominal neta de ' + tasaNominalNetaPct.toFixed(2) + '% anual</strong> (en pesos de cada año).<br>En poder de compra real — descontando la inflación — esto equivale a la <strong>Tasa Real Neta de ' + (r.tasaRealNetaCosto*100).toFixed(2) + '%</strong> que ves en la sección de Indicadores Financieros.</div>' +
@@ -1940,7 +1947,12 @@ function maxxCargarConfig(url, timeoutMs) {
 
     maxxWireSabiasQue('costo');
     maxxWireSabiasQue('esperanza');
-    maxxWireSabiasQue('proyeccion');
+    var btnP = document.getElementById('maxx-sq-toggle-proyeccion'), bodyP = document.getElementById('maxx-sq-body-proyeccion');
+    if (btnP && bodyP) btnP.addEventListener('click', function() {
+      var abre = bodyP.style.display === 'none';
+      bodyP.style.display = abre ? 'block' : 'none';
+      btnP.lastChild.textContent = abre ? 'Cerrar ▲' : 'Léeme ▼';
+    });
     maxxWireOpcion(d, fondoAportaciones, r);
 
     var bodyCosto = document.getElementById('maxx-sq-body-costo');
