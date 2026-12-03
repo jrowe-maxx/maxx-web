@@ -408,7 +408,7 @@ function maxxComposicionHTML(d, r, pensionMensual, sq) {
     fila('Lo que gastarías en tu retiro <span style="font-weight:400;">(en pesos de cada año)</span>', m(total));
   if ((r.pensionFondeada || 0) > 1) h += fila('Lo cubre tu pensión IMSS/AFORE', m(r.pensionFondeada));
   if ((r.ahorroFondeado || 0) > 1) h += fila('Lo cubre tu ahorro actual', m(r.ahorroFondeado));
-  h += fila('Lo cubre tu plan MAXX', m(cub * total), '#3B6D11');
+  h += fila('Lo cubre tu plan MAXX', m(Math.max(0, cub * total - (r.pensionFondeada || 0) - (r.ahorroFondeado || 0))), '#3B6D11');
   if (cub < 0.995) h += fila('Lo que aún falta por cubrir', m((1 - cub) * total), '#A32D2D');
   else h += '<div style="font-size:13px;color:#3B6D11;font-weight:700;margin-bottom:6px;">¡Tu retiro queda cubierto!</div>';
   if ((pensionMensual || 0) > 1) h += fila('Tu pensión AFORE al retiro <span style="font-weight:400;">(mensual, pesos de ese momento)</span>', m(pensionMensual));
