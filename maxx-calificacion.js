@@ -162,6 +162,15 @@ function maxxDeduccionAnio(op, aportAnual, ingresoAnual, tope185) {
   var devolucion = Math.max(0, maxxISRAnual(ingresoAnual) - maxxISRAnual(ingresoAnual - d151 - d185));
   return { d151: d151, d185: d185, devolucion: devolucion, tope151: tope151 };
 }
+function maxxBrutoDesdeNeto(neto) {
+  if (!(neto > 0)) return 0;
+  var lo = neto, hi = neto * 3, i;
+  for (i = 0; i < 60; i++) {
+    var mid = (lo + hi) / 2;
+    if (mid - maxxISRAnual(mid) < neto) lo = mid; else hi = mid;
+  }
+  return Math.round((lo + hi) / 2);
+}
 function maxxFmt(x) { return '$' + Math.round(x).toLocaleString('es-MX'); }
 function maxxFondoEnEdad(r, edad) {
   for (var i = 0; i < r.filas.length; i++) {
@@ -173,7 +182,7 @@ function maxxFondoEnEdad(r, edad) {
 function maxxDesgloseFondo(d, fondo, op, r) {
   var plazo = Math.max(0, (d.edadRetiro || 65) - (d.edadActual || 0));
   var aportAnual = (d.capacidadAhorro || 0) * 12;
-  var ingresoAnual = (d.tieneAfore === 'S' ? (d.sueldoBruto || 0) : (d.ingresoActual || 0)) * 12;
+  var ingresoAnual = d.tieneAfore === 'S' ? (d.sueldoBruto || 0) * 12 : maxxBrutoDesdeNeto((d.ingresoActual || 0) * 12);
   var aportado = 0, sat = 0, aportadoAj = 0, inf = 1 + d.inflacion, serie = [];
   for (var t = 0; t <= plazo; t++) {
     var M = (t === plazo) ? fondo : (r ? maxxFondoEnEdad(r, (d.edadActual || 0) + t) : 0);
@@ -263,35 +272,36 @@ var MAXX_COL_BOLSILLO = '#042C53', MAXX_COL_SAT = '#EF9F27', MAXX_COL_REND = '#6
 function maxxFilaHTML(a, b, fuerte) {
   return '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid #E6E4DA;font-size:13px;line-height:1.35;color:#3D3B36;' + (fuerte ? 'font-weight:800;color:#042C53;' : '') + '"><span>' + a + '</span><span style="white-space:nowrap;">' + b + '</span></div>';
 }
-function maxxTablaDeduccionHTML(g) {
+function maxxTablaDeduccionHTML(g, d) {
   var h = g.hoy, m = maxxFmt;
   if (g.op === '93') {
     return '<div style="margin-top:10px;background:#F5F4F0;border-radius:8px;padding:10px;font-size:13px;color:#3D3B36;line-height:1.45;">' +
       '<div style="font-size:13px;color:#042C53;font-weight:800;margin-bottom:4px;">Con Art. 93 no deduces tus aportaciones</div>' +
-      'Todo el dinero sale de tu bolsillo. A cambio, cuando te retires con 60 años o más y más de 5 años en el plan, <strong>no pagas impuestos</strong> por lo que retiras, sin límite.</div>';
+      'Todo el dinero sale de tu bolsillo. A cambio, cuando te retiras con 60 años o más y más de 5 años en el plan, <strong>no pagas impuestos</strong> por lo que retiras, sin límite.</div>';
   }
   var ded = h.d151 + h.d185;
   var limite = g.op === '151' ? h.tope151 : 152000;
   var isrSin = maxxISRAnual(g.ingresoAnual), isrCon = maxxISRAnual(g.ingresoAnual - ded);
   var tasa = ded > 0 ? Math.round(100 * h.devolucion / ded) : 0;
-  var regla = g.op === '151'
-    ? 'El límite es el <strong>menor</strong> entre el 10% de tu ingreso anual (' + m(0.10 * g.ingresoAnual) + ') y 5 UMA (' + m(5 * MAXX_UMA_ANUAL_2026) + ' al año). Para ti manda el 10% de tu ingreso.'
-    : 'El límite de este artículo es de $152,000 al año.';
-  if (g.op === '151' && 0.10 * g.ingresoAnual > 5 * MAXX_UMA_ANUAL_2026) regla = regla.replace('Para ti manda el 10% de tu ingreso.', 'Para ti manda el tope de 5 UMA.');
-  var filas =
-    maxxFilaHTML('Tu ingreso del año', m(g.ingresoAnual)) +
-    maxxFilaHTML('Lo máximo que puedes deducir', m(limite)) +
-    '<div style="font-size:12px;color:#5F5E5A;line-height:1.4;padding-bottom:4px;">' + regla + '</div>' +
-    maxxFilaHTML('Tu aportación del año', m(g.aportAnual)) +
-    maxxFilaHTML('Lo que deduces <span style="color:#5F5E5A;">(el menor de los dos)</span>', m(ded));
-  if (g.aportAnual > limite + 1) filas += '<div style="font-size:12px;color:#5F5E5A;line-height:1.4;padding-bottom:4px;">Los ' + m(g.aportAnual - limite) + ' restantes de tu aportación no se deducen.</div>';
-  filas +=
-    maxxFilaHTML('Tu impuesto del año, sin deducir', m(isrSin)) +
-    maxxFilaHTML('Tu impuesto deduciendo ' + m(ded), m(isrCon)) +
-    maxxFilaHTML('El SAT te regresa aprox.', m(h.devolucion), true) +
-    '<div style="font-size:12px;color:#5F5E5A;line-height:1.4;padding-top:4px;">Es el impuesto que ya no pagas por esos ' + m(ded) + ' (alrededor de ' + tasa + '% de lo que deduces). Entre más ganas, más te regresa el SAT por cada peso que deduces.</div>';
-  return '<div style="margin-top:10px;background:#F5F4F0;border-radius:8px;padding:10px;">' +
-    '<div style="font-size:13px;color:#042C53;font-weight:800;margin-bottom:4px;">¿Cuánto te regresa el SAT el primer año?</div>' + filas + '</div>';
+  var porque = g.op === '151'
+    ? 'la ley te deja deducir lo menor entre el 10% de lo que ganas (' + m(0.10 * g.ingresoAnual) + ') y 5 UMA (' + m(5 * MAXX_UMA_ANUAL_2026) + ')'
+    : 'la ley te deja deducir hasta ' + m(152000) + ' al año';
+  var neto = (d && d.tieneAfore !== 'S') ? (d.ingresoActual || 0) : 0;
+  var num = function(n, t) { return '<span style="display:inline-block;background:#042C53;color:#fff;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;font-size:11px;font-weight:700;margin-right:6px;">' + n + '</span>' + t; };
+  var paso = function(n, t, v, fuerte) {
+    return '<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #E6E4DA;font-size:13px;line-height:1.4;color:#3D3B36;' + (fuerte ? 'font-weight:800;color:#042C53;font-size:14px;' : '') + '"><span>' + num(n, t) + '</span><span style="white-space:nowrap;font-weight:700;color:#042C53;">' + v + '</span></div>';
+  };
+  var html = '<div style="margin-top:10px;background:#F5F4F0;border-radius:8px;padding:10px;">' +
+    '<div style="font-size:14px;color:#042C53;font-weight:800;margin-bottom:4px;">¿Cuánto te regresa el SAT el primer año?</div>' +
+    '<div style="font-size:13px;color:#3D3B36;line-height:1.45;margin-bottom:6px;"><strong>Deducir no es que te devuelvan lo que aportas.</strong> Es que el SAT te cobra impuesto sobre un ingreso <strong>más bajo</strong>, y por eso pagas menos. La diferencia es lo que "te regresa".</div>' +
+    paso(1, 'Ganas al año, antes de impuestos' + (neto ? '<br><span style="font-size:12px;color:#5F5E5A;font-weight:400;">(tus ' + m(neto) + '/mes libres de impuestos equivalen a ≈ ' + m(g.ingresoAnual / 12) + '/mes antes de impuestos)</span>' : ''), m(g.ingresoAnual)) +
+    paso(2, 'Aportas al año ' + m(g.aportAnual) + ', y ' + porque + '. <strong>Deduces</strong>', m(ded)) +
+    (g.aportAnual > limite + 1 ? '<div style="font-size:12px;color:#5F5E5A;line-height:1.4;padding:0 0 6px 24px;">Los ' + m(g.aportAnual - limite) + ' restantes de tu aportación van a tu fondo, pero no se deducen.</div>' : '') +
+    paso(3, 'Sin deducir, el SAT te cobraría de impuesto', m(isrSin)) +
+    paso(4, 'Deduciendo, el SAT calcula tu impuesto como si ganaras ' + m(g.ingresoAnual - ded) + ' y te cobra', m(isrCon)) +
+    paso(5, '<strong>Pagas menos: el SAT te regresa</strong>', m(h.devolucion), true) +
+    '<div style="font-size:12px;color:#5F5E5A;line-height:1.45;padding-top:6px;border-top:1px solid #E6E4DA;">El impuesto se calcula con la tarifa anual del SAT 2026. Por cada $100 que deduces, te ahorras ≈ $' + tasa + ' de impuesto. Entre más ganas, más ahorras. Ese ahorro lo sumamos a tu plan.</div></div>';
+  return html;
 }
 
 // ---------- Gráfica de línea de tiempo (área apilada) ----------
@@ -333,7 +343,7 @@ function maxxResumenEdadHTML(p) {
     return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#3D3B36;margin-top:4px;"><span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + col + ';margin-right:6px;"></span>' + txt + '</span><span style="font-weight:700;">' + maxxFmt(v) + '</span></div>';
   };
   return '<div style="font-size:13px;color:#042C53;font-weight:800;">A los ' + p.edad + ' años' + (p.t === 0 ? ' (hoy)' : ' (año ' + p.t + ' de tu plan)') + '</div>' +
-    linea(MAXX_COL_BOLSILLO, 'Lo que has puesto de tu bolsillo', p.bolsillo) + linea(MAXX_COL_SAT, 'Lo que te regresó el SAT', p.sat) + linea(MAXX_COL_REND, 'Lo que han rendido tus ahorros', p.rend) +
+    linea(MAXX_COL_BOLSILLO, 'Lo que has puesto de tu bolsillo', p.bolsillo) + linea(MAXX_COL_SAT, 'Lo que te regresó el SAT', p.sat) + linea(MAXX_COL_REND, 'Intereses que ha generado tu dinero', p.rend) +
     '<div style="display:flex;justify-content:space-between;font-size:14px;color:#3B6D11;font-weight:800;border-top:1px solid #E6E4DA;margin-top:6px;padding-top:5px;"><span>Tu fondo</span><span>' + maxxFmt(tot) + '</span></div>';
 }
 
@@ -385,7 +395,7 @@ function maxxImpuestoCancelacion(d, g, T, monto, totalT) {
   return 0.009 * monto; // retención provisional: 0.90% anual sobre el capital (Art. 135 LISR, LIF 2026)
 }
 
-function maxxComposicionHTML(d, r, pensionMensual) {
+function maxxComposicionHTML(d, r, pensionMensual, sq) {
   var m = maxxFmt;
   var cub = Math.max(0, Math.min(1, (r.califCon || 0) / 100));
   var total = r.necesidadTotal || 0;
@@ -394,7 +404,7 @@ function maxxComposicionHTML(d, r, pensionMensual) {
     return '<div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;"><span style="font-size:13px;color:#5F5E5A;line-height:1.35;">' + a + '</span><span style="font-size:13px;font-weight:700;white-space:nowrap;color:' + (col || '#042C53') + ';">' + b + '</span></div>';
   };
   var h = '<div style="font-size:13px;color:#042C53;font-weight:800;margin-bottom:4px;">¿Cuánto de tu retiro cubre tu plan?</div>' +
-    '<div style="font-size:12px;color:#5F5E5A;line-height:1.4;margin-bottom:8px;">Es lo que gastarías en tu retiro, mes a mes, durante ≈ ' + anios + ' años. Tu fondo no se gasta de golpe: mientras lo vas usando, el saldo que queda sigue rindiendo.</div>' +
+    '<div style="font-size:12px;color:#5F5E5A;line-height:1.4;margin-bottom:8px;">Es lo que gastarías en tu retiro, mes a mes, hasta los <strong>' + Math.round((d.edadRetiro || 65) + (r.esperanzaVida || 0)) + ' años</strong> (tu esperanza de vida: ≈ ' + anios + ' años después de retirarte). Tu fondo no se gasta de golpe: mientras lo vas usando, el saldo que queda sigue generando intereses.</div>' + (sq || '') +
     fila('Lo que gastarías en tu retiro <span style="font-weight:400;">(en pesos de cada año)</span>', m(total));
   if ((r.pensionFondeada || 0) > 1) h += fila('Lo cubre tu pensión IMSS/AFORE', m(r.pensionFondeada));
   if ((r.ahorroFondeado || 0) > 1) h += fila('Lo cubre tu ahorro actual', m(r.ahorroFondeado));
@@ -551,7 +561,7 @@ function maxxBloqueOpcionHTML(d, fondo, r) {
   var partes = [
     { nombre: 'Lo que pones de TU bolsillo', val: g.bolsillo, color: MAXX_COL_BOLSILLO },
     { nombre: 'Impuesto que ahorras al deducir', val: g.sat, color: MAXX_COL_SAT },
-    { nombre: 'Rendimientos: interés sobre interés', val: g.rendimientos, color: MAXX_COL_REND }
+    { nombre: 'Intereses que genera tu dinero (interés sobre interés)', val: g.rendimientos, color: MAXX_COL_REND }
   ].filter(function(p) { return p.val > 0.5; });
   var R = 54, C = 2 * Math.PI * R, acum = 0, aros = '';
   partes.forEach(function(p) {
@@ -584,7 +594,7 @@ function maxxBloqueOpcionHTML(d, fondo, r) {
       '<svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="De dónde sale tu fondo">' + aros + '</svg>' +
       '<div style="flex:1;min-width:190px;">' + leyenda + '</div>' +
     '</div>' +
-    maxxTablaDeduccionHTML(g) +
+    maxxTablaDeduccionHTML(g, d) +
     '<button type="button" id="maxx-toggle-plan" style="border:none;background:#042C53;border-radius:8px;padding:12px;width:100%;margin-top:12px;color:#fff;font-size:14px;font-weight:700;cursor:pointer;">' + (abierto ? 'Ocultar tu plan paso a paso ▲' : '📈 Ver tu plan paso a paso, con tus números ▼') + '</button>' +
     panel +
     '<div style="font-size:11px;color:#5F5E5A;line-height:1.4;margin-top:10px;text-align:left;">Estimaciones ilustrativas con la tarifa de ISR 2026 y tus datos; suponen que tu ingreso y tus aportaciones crecen con la inflación. No es asesoría fiscal: el impuesto definitivo se calcula en tu declaración anual, y los detalles del Bono y de los cargos los confirma tu asesor.</div>' +
@@ -1681,6 +1691,89 @@ function maxxCargarConfig(url, timeoutMs) {
     maxxMoneyFieldApoyo('maxx-monto-otra', 'montoOtraFuente');
   }
 
+  // ---------- Panel "Juega con tus números" (sliders) ----------
+  var MAXX_JUEGA = [
+    { k: 'aport', t: 'Tu aportación mensual', fmt: function(v) { return '$' + Math.round(v).toLocaleString('es-MX'); } },
+    { k: 'monto', t: 'Lo que deseas al mes en tu retiro (pesos de hoy)', fmt: function(v) { return '$' + Math.round(v).toLocaleString('es-MX'); } },
+    { k: 'tasa', t: 'Tasa de interés que genera tu plan', fmt: function(v) { return v.toFixed(2) + '%'; } },
+    { k: 'inf', t: 'Inflación', fmt: function(v) { return v.toFixed(2) + '%'; } }
+  ];
+  function maxxJuegaConf(d) {
+    var plazo = (d.edadRetiro || 65) - (d.edadActual || 0);
+    var minA = maxxMinimoAportacion(plazo);
+    var actA = d.capacidadAhorro || minA, actM = d.montoDeseado || 10000;
+    if (!window.maxxJuegaMax) window.maxxJuegaMax = { a: Math.max(50000, Math.ceil(actA * 2 / 1000) * 1000), m: Math.max(100000, Math.ceil(actM * 2 / 5000) * 5000) };
+    return {
+      aport: { min: minA, max: window.maxxJuegaMax.a, step: 500, val: actA },
+      monto: { min: 5000, max: window.maxxJuegaMax.m, step: 1000, val: actM },
+      tasa: { min: 8.82, max: 20, step: 0.05, val: d.tasaSolucion * 100 },
+      inf: { min: 4, max: 12, step: 0.05, val: d.inflacion * 100 }
+    };
+  }
+  function maxxJuegaHTML(d, r) {
+    var c = maxxJuegaConf(d);
+    var filas = MAXX_JUEGA.map(function(x) {
+      var q = c[x.k];
+      return '<div style="margin-bottom:12px;"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#042C53;font-weight:700;"><span>' + x.t + '</span><span id="maxx-juega-out-' + x.k + '" style="white-space:nowrap;">' + x.fmt(q.val) + '</span></div>' +
+        '<input type="range" data-juega="' + x.k + '" min="' + q.min + '" max="' + q.max + '" step="' + q.step + '" value="' + Math.min(q.max, Math.max(q.min, q.val)) + '" style="width:100%;accent-color:#EF9F27;"></div>';
+    }).join('');
+    return '<div style="margin-top:16px;border-top:1px solid #D3D1C7;padding-top:12px;text-align:left;">' +
+      '<div style="font-size:15px;color:#042C53;font-weight:800;margin-bottom:3px;">🎛️ ¿Cómo llego al 100? Muévele tú</div>' +
+      '<div style="font-size:12px;color:#5F5E5A;line-height:1.4;margin-bottom:10px;">Mueve las barras y mira cómo cambia tu calificación al instante. Así ves qué tanto pesa cada cosa.</div>' +
+      '<div id="maxx-juega-calif" style="background:#EAF3DE;border-radius:8px;padding:8px;text-align:center;font-size:14px;color:#3B6D11;font-weight:800;margin-bottom:12px;">Tu calificación: ' + r.califCon + '/100</div>' +
+      filas + '</div>';
+  }
+  function maxxJuegaSync(d, r) {
+    var box = document.getElementById('maxx-juega');
+    if (!box) return;
+    var c = maxxJuegaConf(d);
+    MAXX_JUEGA.forEach(function(x) {
+      var inp = box.querySelector('[data-juega="' + x.k + '"]');
+      var out = document.getElementById('maxx-juega-out-' + x.k);
+      if (out) out.textContent = x.fmt(c[x.k].val);
+      if (inp && document.activeElement !== inp && !window.maxxJuegaArrastrando) {
+        inp.min = c[x.k].min; inp.max = c[x.k].max; inp.value = c[x.k].val;
+      }
+    });
+    var cal = document.getElementById('maxx-juega-calif');
+    if (cal) cal.textContent = 'Tu calificación: ' + r.califCon + '/100' + (r.califCon >= 100 ? ' 🎉' : '');
+  }
+  function maxxWireJuega() {
+    var box = document.getElementById('maxx-juega');
+    if (!box || box.getAttribute('data-wired')) return;
+    box.setAttribute('data-wired', '1');
+    var tmr = null;
+    var fin = function() { window.maxxJuegaArrastrando = false; };
+    box.addEventListener('pointerdown', function() { window.maxxJuegaArrastrando = true; });
+    box.addEventListener('pointerup', fin); box.addEventListener('touchend', fin); box.addEventListener('change', fin);
+    box.querySelectorAll('[data-juega]').forEach(function(inp) {
+      inp.addEventListener('input', function() {
+        var v = parseFloat(this.value), k = this.getAttribute('data-juega'), D = window.maxxData;
+        if (k === 'aport') {
+          D.capacidadAhorro = v;
+          var e1 = document.getElementById('maxx-capacidad'); if (e1) e1.value = '$' + Math.round(v).toLocaleString('es-MX');
+        } else if (k === 'monto') {
+          D.montoDeseado = v;
+          var e2 = document.getElementById('maxx-monto-deseado'); if (e2) e2.value = '$' + Math.round(v).toLocaleString('es-MX');
+        } else if (k === 'tasa') {
+          D.tasaSolucion = v / 100;
+          var e3 = document.getElementById('maxx-tasa'); if (e3) e3.value = v;
+          var o3 = document.getElementById('maxx-tasa-out'); if (o3) o3.textContent = v.toFixed(2) + '%';
+        } else {
+          D.inflacion = v / 100;
+          var e4 = document.getElementById('maxx-inflacion'); if (e4) e4.value = v;
+          var o4 = document.getElementById('maxx-inflacion-out'); if (o4) o4.textContent = v.toFixed(2) + '%';
+        }
+        var out = document.getElementById('maxx-juega-out-' + k);
+        var def = MAXX_JUEGA.filter(function(x) { return x.k === k; })[0];
+        if (out && def) out.textContent = def.fmt(v);
+        if (tmr) clearTimeout(tmr);
+        tmr = setTimeout(function() { maxxActualizarTasaReal(); maxxRenderizarResultados(); }, 120);
+      });
+    });
+  }
+
+  window.maxxRenderizarResultados = maxxRenderizarResultados;
   function maxxRenderizarResultados() {
     var d = window.maxxData;
     var r = maxxCorrerMotor(d, {});
@@ -1718,7 +1811,7 @@ function maxxCargarConfig(url, timeoutMs) {
       '<div class="maxx-gira-pantalla" style="background:#FCEBD9;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:12px;color:#042C53;text-align:center;">📱↻ Gira tu pantalla para ver la gráfica más grande</div>' +
       svg +
       '<div style="font-size:13px;font-weight:600;color:#042C53;text-align:center;margin-top:-4px;">Montos a tus ' + r.edadRetiro + ' años de edad <span style="font-weight:400;color:#5F5E5A;">(pesos de ese año, no de hoy)</span>:</div>' +
-      '<div style="font-size:12px;color:#5F5E5A;text-align:center;margin-top:3px;line-height:1.35;">Tu aportación empieza en $' + Math.round(d.capacidadAhorro).toLocaleString('es-MX') + '/mes y sube cada febrero con la inflación (' + (d.inflacion*100).toFixed(2) + '%): en tu último año aportarás ≈ $' + Math.round(d.capacidadAhorro*Math.pow(1+d.inflacion, Math.max(0,r.edadRetiro-d.edadActual-1))).toLocaleString('es-MX') + '/mes.</div>' +
+      '<div style="font-size:13px;color:#042C53;text-align:center;margin:6px 4px 2px;line-height:1.45;background:#EAF1F8;border-radius:8px;padding:8px 10px;"><strong>Tu aportación empieza en $' + Math.round(d.capacidadAhorro).toLocaleString('es-MX') + '/mes</strong> y sube cada febrero con la inflación (' + (d.inflacion*100).toFixed(2) + '%): en tu último año aportarás <strong>≈ $' + Math.round(d.capacidadAhorro*Math.pow(1+d.inflacion, Math.max(0,r.edadRetiro-d.edadActual-1))).toLocaleString('es-MX') + '/mes</strong>.<br>Ojo: en pesos de hoy, sigue siendo el <strong>mismo esfuerzo (≈ $' + Math.round(d.capacidadAhorro).toLocaleString('es-MX') + ' de hoy)</strong>: sube el número, no tu sacrificio.</div>' +
       '<div style="display:flex;flex-wrap:wrap;justify-content:center;column-gap:22px;row-gap:6px;margin-top:6px;">' +
         '<div style="display:flex;align-items:center;gap:6px;"><div style="width:11px;height:11px;border-radius:50%;background:#639922;"></div><span style="font-size:13px;font-weight:700;color:#3D3B36;">Acumulado: $' + Math.round(fondoAlRetiro).toLocaleString('es-MX') + '</span></div>' +
         '<div style="display:flex;align-items:center;gap:6px;"><div style="width:11px;height:11px;border-radius:50%;background:#888780;"></div><span style="font-size:13px;font-weight:700;color:#3D3B36;">Deseado: $' + Math.round(d.montoDeseado * Math.pow(1 + d.inflacion, r.edadRetiro - d.edadActual)).toLocaleString('es-MX') + '/mes</span></div>' +
@@ -1785,13 +1878,21 @@ function maxxCargarConfig(url, timeoutMs) {
     var mensajeCon = r.califCon >= 100
       ? 'Con TUS Aportaciones podrás cerrar la brecha — en tu Cita, MAXX te dirá cómo contratar TU Plan y aprovechar todos sus beneficios.'
       : 'Con TUS Aportaciones cierras una parte de la brecha — en tu Cita MAXX te ayudará a cerrar el resto.';
-    document.getElementById('maxx-panel-califn2').innerHTML =
+    var htmlCalif2 =
       '<div style="text-align:center;">' +
         '<div style="font-size:15px;color:#5F5E5A;font-weight:700;margin-bottom:8px;">CON TU Propuesta de Aportaciones</div>' +
         '<div style="font-size:52px;font-weight:800;color:#3B6D11;line-height:1;">' + r.califCon + '<span style="font-size:20px;">/100</span></div>' +
         '<div style="font-size:15px;color:#042C53;font-weight:700;margin-top:5px;">Tu GAP: ' + (100 - r.califCon) + '%</div>' +
         '<div style="font-size:13px;color:#3B6D11;font-weight:700;margin-top:6px;line-height:1.4;">' + mensajeCon + '</div>' +
       '</div>';
+    var pc2 = document.getElementById('maxx-panel-califn2');
+    if (!document.getElementById('maxx-juega')) {
+      pc2.innerHTML = '<div id="maxx-califn2-top">' + htmlCalif2 + '</div><div id="maxx-juega">' + maxxJuegaHTML(d, r) + '</div>';
+      maxxWireJuega();
+    } else {
+      document.getElementById('maxx-califn2-top').innerHTML = htmlCalif2;
+    }
+    maxxJuegaSync(d, r);
 
     var tasaNominalBrutaPct = d.tasaSolucion * 100;
     var tasaNominalNetaPct = r.tasaSolucionNeta * 100;
@@ -1815,8 +1916,7 @@ function maxxCargarConfig(url, timeoutMs) {
         '<span style="font-size:13px;color:#5F5E5A;">Costo anual de tu plan <span style="font-weight:400;">(según tu plazo de ' + r.plazoComprometido + ' años)</span></span>' +
         '<span style="font-size:13px;font-weight:700;color:#042C53;">' + costoPct + '%</span>' +
       '</div>' +
-      maxxSabiasQueHTML('costo', 'Entre más largo tu plazo, más bajo tu costo', 4).replace('margin-top:4px;', 'margin-top:4px;margin-bottom:6px;') +
-      maxxSabiasQueHTML('esperanza', '¿Cuánto ha crecido la esperanza de vida en México?', 0);
+      maxxSabiasQueHTML('costo', 'Entre más largo tu plazo, más bajo tu costo', 4).replace('margin-top:4px;', 'margin-top:4px;margin-bottom:6px;') ;
 
     document.getElementById('maxx-panel-5').innerHTML =
       '<div style="font-size:15px;color:#042C53;font-weight:700;margin-bottom:9px;letter-spacing:0.5px;">SECCIÓN III · RESULTADOS</div>' +
@@ -1831,7 +1931,7 @@ function maxxCargarConfig(url, timeoutMs) {
       '<div id="maxx-bloque-opcion">' + maxxBloqueOpcionHTML(d, fondoAportaciones, r) + '</div>' +
       '<div style="font-size:13px;color:#042C53;font-weight:800;margin-bottom:6px;">En MAXX preferimos la transparencia</div>' +
       '<div style="font-size:12px;color:#5F5E5A;font-weight:500;line-height:1.4;margin-bottom:10px;">Tus aportaciones se invertirán a una <strong>tasa nominal de ' + tasaNominalBrutaPct.toFixed(2) + '% anual</strong> (estimado con S&P500).<br>Esta proyección ya <strong>descuenta el costo de tu plan</strong> (' + costoPct + '% anual, según tu plazo) — por eso creció con una <strong>tasa nominal neta de ' + tasaNominalNetaPct.toFixed(2) + '% anual</strong> (en pesos de cada año).<br>En poder de compra real — descontando la inflación — esto equivale a la <strong>Tasa Real Neta de ' + (r.tasaRealNetaCosto*100).toFixed(2) + '%</strong> que ves en la sección de Indicadores Financieros.</div>' +
-      maxxComposicionHTML(d, r, pensionMensualAlRetiro) +
+      maxxComposicionHTML(d, r, pensionMensualAlRetiro, maxxSabiasQueHTML('esperanza', '¿Cuánto ha crecido la esperanza de vida en México?', 0).replace('margin-top:0px;','margin-top:0px;margin-bottom:8px;')) +
       bloqueCosto;
 
     maxxWireSabiasQue('costo');
